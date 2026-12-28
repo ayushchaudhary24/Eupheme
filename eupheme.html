@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eupheme — Merge Messy ZIPs into Clean Single Files</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- JSZip -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- pdf-lib -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ============================================================
+       Deep Obsidian Space Base & 3D Tunnel Canvas Styling
+       ============================================================ */
+    body {
+      background-color: #04050a;
+      overflow-x: hidden;
+    }
+
+    @keyframes cursorBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Blinking typewriter cursor */
+    .type-cursor {
+      display: inline-block;
+      width: 3px;
+      height: 0.9em;
+      background-color: #4ade80;
+      margin-left: 4px;
+      vertical-align: -0.1em;
+      border-radius: 2px;
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.85);
+      animation: cursorBlink 0.9s infinite;
+    }
+
+    /* Subtle chromatic lens-flare ring framing the viewport */
+    .chromatic-lens-ring {
+      background:
+        radial-gradient(circle at 50% 50%, transparent 52%, rgba(56, 189, 248, 0.05) 66%, rgba(232, 121, 249, 0.06) 76%, rgba(251, 191, 36, 0.04) 84%, transparent 96%);
+      box-shadow: inset 0 0 120px rgba(4, 5, 10, 0.9);
+    }
+
+    /* High-contrast dark glass card so UI stays crisp over the 3D tunnel */
+    .glass-card {
+      background: rgba(7, 11, 22, 0.78);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 28px 70px -15px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .hero-scrim {
+      text-shadow: 0 4px 28px rgba(4, 5, 10, 0.95), 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+
+    .drop-active {
+      border-color: #4ade80 !important;
+      background-color: rgba(74, 222, 128, 0.09) !important;
+      box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.14);
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans min-h-screen flex flex-col relative selection:bg-emerald-400/30 selection:text-emerald-200">
+
+  <!-- Full-Viewport 3D Sci-Fi Tunnel Canvas -->
+  <canvas id="tunnelCanvas" class="fixed inset-0 w-full h-full pointer-events-none -z-20" aria-hidden="true"></canvas>
+
+  <!-- Subtle Chromatic Lens Ring & Vignette Scrim for Legibility -->
+  <div class="fixed inset-0 pointer-events-none -z-10 chromatic-lens-ring" aria-hidden="true"></div>
+  <div class="fixed inset-0 pointer-events-none -z-10 bg-radial from-transparent via-[#04050a]/20 to-[#04050a]/70" style="background: radial-gradient(circle at center, rgba(4,5,10,0.12) 0%, rgba(4,5,10,0.38) 58%, rgba(4,5,10,0.82) 100%);" aria-hidden="true"></div>
+
+  <!-- Minimal Header: Only Eupheme Logo + Wordmark on Top-Left -->
+  <header class="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 sm:pt-8 pb-2 flex items-center justify-between z-20">
+    <a href="#" class="inline-flex items-center gap-2.5 group select-none">
+      <!-- Minimal geometric SVG logo mark -->
+      <svg class="w-7 h-7 text-white transition-transform duration-300 group-hover:scale-105" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="6" width="11" height="11" rx="3.5" fill="currentColor" fill-opacity="0.95"/>
+        <rect x="17" y="6" width="11" height="11" rx="3.5" fill="#6ee7b7" fill-opacity="0.95"/>
+        <rect x="10.5" y="15" width="11" height="11" rx="3.5" fill="currentColor" fill-opacity="0.85"/>
+      </svg>
+      <span class="text-lg sm:text-xl font-bold tracking-tight text-white">Eupheme</span>
+    </a>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16 flex flex-col items-center justify-center relative z-10">
+
+    <!-- Hero Headline with Infinite Typewriter + Backspace Loop -->
+    <section class="text-center w-full max-w-3xl mx-auto mb-8 sm:mb-10 relative hero-scrim">
+      <h1 class="text-3xl sm:text-5xl md:text-[54px] font-bold tracking-tight leading-[1.2] min-h-[2.45em] flex flex-wrap items-center justify-center">
+        <span>
+          <span id="typePartGreen" class="text-emerald-400 font-medium"></span><span id="typePartWhite" class="text-white font-bold"></span><span class="type-cursor" aria-hidden="true"></span>
+        </span>
+      </h1>
+      <p class="mt-3 sm:mt-4 text-sm sm:text-base text-slate-200/85 font-normal tracking-wide">
+        Upload any ZIP file
+      </p>
+
+      <!-- Subtle decorative curved arrow pointing down to the dropzone (desktop) -->
+      <svg class="hidden md:block absolute -right-14 top-16 w-24 h-36 text-white/55 pointer-events-none" viewBox="0 0 110 170" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M98 18 C 60 32, 30 5, 18 28 C 8 46, 54 62, 60 88 C 66 112, 32 104, 24 118 C 16 132, 36 146, 32 158" />
+        <path d="M23 150 L32 160 L42 149" />
+      </svg>
+    </section>
+
+    <!-- Central Dark Glass Upload Card -->
+    <section class="glass-card w-full max-w-3xl rounded-3xl p-5 sm:p-7 space-y-5 relative">
+
+      <!-- Dashed Dropzone -->
+      <div id="dropZone" class="group cursor-pointer rounded-2xl border-2 border-dashed border-slate-500/45 hover:border-emerald-300/70 bg-[#07101f]/50 hover:bg-[#091529]/70 px-6 py-9 sm:py-11 text-center transition-all duration-200">
+        <input id="fileInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" class="hidden" />
+
+        <!-- Cloud Upload Icon -->
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl flex items-center justify-center text-emerald-300 group-hover:scale-110 transition-transform duration-200">
+          <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M12 11v6m0 0l-2.5-2.5M12 17l2.5-2.5" />
+          </svg>
+        </div>
+
+        <p class="text-sm sm:text-base font-medium text-white">Drag &amp; Drop file here</p>
+        <p class="text-xs text-slate-400 my-1.5">or</p>
+
+        <button type="button" id="chooseFileBtn" class="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-600/45 hover:bg-slate-500/60 border border-slate-400/30 text-white text-xs sm:text-sm font-medium transition-colors shadow-sm">
+          <svg class="w-3.5 h-3.5 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+          </svg>
+          Choose file
+        </button>
+      </div>
+
+      <!-- Compact Options Row inside the glass card -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1 text-xs">
+        <div class="flex items-center gap-2.5">
+          <span class="text-slate-400 font-medium">Image Page Mode:</span>
+          <div class="inline-flex rounded-lg bg-slate-900/70 border border-slate-700/60 p-0.5">
+            <button type="button" id="sizeFitImage" class="px-2.5 py-1 rounded-md bg-emerald-400/20 text-emerald-300 font-medium transition-all">
+              Fit to Image
+            </button>
+            <button type="button" id="sizeFitA4" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white font-medium transition-all">
+              A4 Pages
+            </button>
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-300 hover:text-white transition-colors">
+          <input type="checkbox" id="combineVisualToggle" class="w-3.5 h-3.5 rounded border-slate-600 bg-slate-900 text-emerald-400 focus:ring-emerald-400/50 focus:ring-offset-0" />
+          <span>Also create combined PDF of PDFs + Images</span>
+        </label>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="errorBanner" class="hidden rounded-xl bg-rose-500/15 border border-rose-500/35 p-3.5 flex items-start gap-2.5 text-rose-200 text-xs sm:text-sm">
+        <svg class="w-4 h-4 shrink-0 mt-0.5 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div class="flex-1" id="errorText"></div>
+      </div>
+
+      <!-- Inline File Status & Progress Rows (matching reference screenshot) -->
+      <div id="statusRows" class="hidden border-t border-slate-700/40 pt-4 space-y-3">
+        <div class="flex items-center justify-between gap-3 text-xs sm:text-sm">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+            </svg>
+            <span id="uploadedFileName" class="text-slate-200 font-medium truncate">archive.zip</span>
+          </div>
+          <button id="cancelResetIconBtn" type="button" title="Clear" class="text-slate-500 hover:text-slate-200 transition-colors p-1">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span id="statusMessage" class="text-blue-400 font-medium truncate pr-2">Reading ZIP archive...</span>
+            <span id="progressPercent" class="font-mono text-slate-300 shrink-0">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-200/90 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 rounded-full transition-all duration-200" style="width: 0%;"></div>
+          </div>
+          <p id="statusDetail" class="text-[11px] font-mono text-slate-400 truncate"></p>
+        </div>
+      </div>
+
+      <!-- Results Output Section inside card -->
+      <div id="resultsSection" class="hidden border-t border-slate-700/40 pt-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-emerald-300">Success!</p>
+            <p id="summarySubtitle" class="text-xs text-slate-400 mt-0.5"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="downloadAllZipBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-500/20 transition-all">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download All as ZIP
+            </button>
+            <button id="resetBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/40 text-slate-200 text-xs font-medium transition-colors">
+              New ZIP
+            </button>
+          </div>
+        </div>
+
+        <!-- Output File Rows -->
+        <div id="outputCardsGrid" class="space-y-2.5">
+          <!-- Output items injected dynamically -->
+        </div>
+
+        <!-- Collapsible File Breakdown & Processing Log -->
+        <details id="logDetails" class="group rounded-xl bg-slate-950/45 border border-slate-700/50 overflow-hidden">
+          <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none hover:bg-slate-900/60 transition-colors">
+            <div class="flex items-center gap-2">
+              <svg class="w-3.5 h-3.5 text-slate-400 transition-transform group-open:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-200">File Breakdown &amp; Processing Log</span>
+              <span id="logCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300">0 files</span>
+              <span id="warningCountBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300">0 warnings</span>
+            </div>
+            <span class="text-[11px] text-slate-500">Expand</span>
+          </summary>
+          <div class="border-t border-slate-800/80 p-3 max-h-64 overflow-y-auto">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr class="text-slate-400 border-b border-slate-800">
+                  <th class="py-1.5 pr-3 font-semibold">Bucket</th>
+                  <th class="py-1.5 pr-3 font-semibold">File Path</th>
+                  <th class="py-1.5 font-semibold text-right">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody" class="divide-y divide-slate-800/60 font-mono"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+
+    </section>
+
+    <!-- Subtle Format Hints under the Card -->
+    <div class="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-slate-400/80">
+      <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Text &amp; Code → 1 <code class="font-mono text-slate-300">.txt</code></span>
+      <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>PDFs → 1 <code class="font-mono text-slate-300">.pdf</code></span>
+      <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Images → 1 <code class="font-mono text-slate-300">.pdf</code></span>
+    </div>
+  </main>
+
+  <!-- Text Preview Modal -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-card rounded-2xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden border border-slate-700/60">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+        <div>
+          <h4 class="text-sm sm:text-base font-bold text-white font-mono">merged_text_and_code.txt</h4>
+          <p id="previewMeta" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="copyTextBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="copyBtnLabel">Copy All</span>
+          </button>
+          <button id="closeModalBtn" type="button" aria-label="Close preview" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto p-4 bg-[#050b16]/90">
+        <pre id="previewContent" class="text-xs font-mono text-slate-200 whitespace-pre-wrap break-words leading-relaxed"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 0. 3D Infinite Sci-Fi Tunnel Background Animation (60fps Canvas)
+      //    Inspired by the Lusion astronaut journey with 3 neon phases:
+      //    Phase A: Electric pink/magenta & violet crystalline vortex
+      //    Phase B: Metallic dark-grid with emerald, cyan & amber nodes
+      //    Phase C: Deep indigo/blue geometric tunnel with white highlights
+      // ============================================================
+      const canvas = document.getElementById('tunnelCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Mouse parallax vanishing point
+      let targetMouseX = 0;
+      let targetMouseY = 0;
+      let mouseX = 0;
+      let mouseY = 0;
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('mousemove', (e) => {
+        targetMouseX = (e.clientX / width - 0.5) * 2;
+        targetMouseY = (e.clientY / height - 0.5) * 2;
+      });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          targetMouseX = (e.touches[0].clientX / width - 0.5) * 2;
+          targetMouseY = (e.touches[0].clientY / height - 0.5) * 2;
+        }
+      }, { passive: true });
+
+      resizeCanvas();
+
+      // Color utility helpers for smooth phase cross-fading
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const lerpColor = (c1, c2, t) => [
+        Math.round(lerp(c1[0], c2[0], t)),
+        Math.round(lerp(c1[1], c2[1], t)),
+        Math.round(lerp(c1[2], c2[2], t))
+      ];
+      const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+      // Define the 3 color-shifting neon phases
+      const PHASES = [
+        {
+          // Phase A: Electric pink/magenta & violet crystalline vortex
+          primary: [236, 72, 153],
+          secondary: [139, 92, 246],
+          accent: [56, 189, 248],
+          node: [244, 114, 182],
+          core: [192, 132, 252],
+          octTwist: 0.45,
+          rectWeight: 0.35
+        },
+        {
+          // Phase B: Sleek metallic dark-grid with emerald, cyan & amber/gold nodes
+          primary: [52, 211, 153],
+          secondary: [34, 211, 238],
+          accent: [251, 191, 36],
+          node: [251, 191, 36],
+          core: [52, 211, 153],
+          octTwist: 0.06,
+          rectWeight: 1.0
+        },
+        {
+          // Phase C: Deep indigo/blue geometric tunnel with crisp white/blue highlights
+          primary: [99, 102, 241],
+          secondary: [59, 130, 246],
+          accent: [224, 242, 254],
+          node: [255, 255, 255],
+          core: [96, 165, 250],
+          octTwist: 0.18,
+          rectWeight: 0.8
+        }
+      ];
+
+      function getBlendedPalette(timeSec) {
+        const cycleDuration = 21; // ~7s per phase
+        // Use a safe positive modulo so timeSec can never produce a negative index
+        const safeTime = ((timeSec % cycleDuration) + cycleDuration) % cycleDuration;
+        const tNorm = (safeTime / cycleDuration) * PHASES.length;
+        const idxA = Math.floor(tNorm) % PHASES.length;
+        const idxB = (idxA + 1) % PHASES.length;
+        const frac = tNorm - Math.floor(tNorm);
+        // Smoothstep easing for seamless transitions
+        const smooth = frac * frac * (3 - 2 * frac);
+        const a = PHASES[idxA];
+        const b = PHASES[idxB];
+        return {
+          primary: lerpColor(a.primary, b.primary, smooth),
+          secondary: lerpColor(a.secondary, b.secondary, smooth),
+          accent: lerpColor(a.accent, b.accent, smooth),
+          node: lerpColor(a.node, b.node, smooth),
+          core: lerpColor(a.core, b.core, smooth),
+          octTwist: lerp(a.octTwist, b.octTwist, smooth),
+          rectWeight: lerp(a.rectWeight, b.rectWeight, smooth)
+        };
+      }
+
+      // Tunnel geometry rings & luminous particles
+      const NUM_RINGS = 22;
+      const MAX_Z = 2200;
+      const rings = Array.from({ length: NUM_RINGS }, (_, i) => ({
+        z: (i / NUM_RINGS) * MAX_Z,
+        spinOffset: i * 0.16,
+        hasNodes: i % 2 === 0
+      }));
+
+      const NUM_PARTICLES = 90;
+      const particles = Array.from({ length: NUM_PARTICLES }, () => ({
+        angle: Math.random() * Math.PI * 2,
+        radius: 0.35 + Math.random() * 0.85,
+        z: Math.random() * MAX_Z,
+        speed: 0.7 + Math.random() * 0.9,
+        size: 1 + Math.random() * 2.2
+      }));
+
+      function projectPoint(x, y, z, cx, cy, fov) {
+        const scale = fov / Math.max(z, 20);
+        return {
+          sx: cx + x * scale,
+          sy: cy + y * scale,
+          scale
+        };
+      }
+
+      let lastTime = performance.now();
+      let elapsed = 0;
+
+      function animateTunnel(now) {
+        // Clamp dt between 0 and 0.05s to prevent negative elapsed time on the first frame
+        const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
+        lastTime = now;
+        elapsed += dt;
+
+        // Smooth mouse parallax
+        mouseX += (targetMouseX - mouseX) * 0.045;
+        mouseY += (targetMouseY - mouseY) * 0.045;
+
+        const cx = width * 0.5 + mouseX * width * 0.075;
+        const cy = height * 0.48 + mouseY * height * 0.065;
+        const baseRadius = Math.max(width, height) * 0.48;
+        const fov = Math.max(width, height) * 0.42;
+        const pal = getBlendedPalette(elapsed);
+
+        // Obsidian space-black base fill
+        ctx.fillStyle = '#04050a';
+        ctx.fillRect(0, 0, width, height);
+
+        // Soft radiant vanishing-point core glow
+        const coreGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(width, height) * 0.42);
+        coreGrad.addColorStop(0, rgba(pal.core, 0.32));
+        coreGrad.addColorStop(0.22, rgba(pal.secondary, 0.14));
+        coreGrad.addColorStop(0.55, rgba(pal.primary, 0.04));
+        coreGrad.addColorStop(1, 'rgba(4, 5, 10, 0)');
+        ctx.fillStyle = coreGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Advance rings toward camera
+        const speed = 290;
+        for (const r of rings) {
+          r.z -= speed * dt;
+          if (r.z <= 25) {
+            r.z += MAX_Z;
+          }
+        }
+        // Sort back-to-front for crisp depth layering
+        rings.sort((a, b) => b.z - a.z);
+
+        // Perspective corridor longitudinal beams (8-sided)
+        const beamCount = 8;
+        ctx.lineWidth = 1.25;
+        for (let i = 0; i < beamCount; i++) {
+          const angle = (i / beamCount) * Math.PI * 2 + elapsed * 0.08 * pal.octTwist;
+          const bx = Math.cos(angle) * baseRadius;
+          const by = Math.sin(angle) * baseRadius;
+          const nearPt = projectPoint(bx, by, 40, cx, cy, fov);
+          const farPt = projectPoint(bx, by, MAX_Z, cx, cy, fov);
+
+          const beamGrad = ctx.createLinearGradient(farPt.sx, farPt.sy, nearPt.sx, nearPt.sy);
+          beamGrad.addColorStop(0, rgba(pal.secondary, 0.02));
+          beamGrad.addColorStop(0.45, rgba(pal.primary, 0.28));
+          beamGrad.addColorStop(1, rgba(pal.accent, 0.52));
+          ctx.strokeStyle = beamGrad;
+
+          ctx.beginPath();
+          ctx.moveTo(farPt.sx, farPt.sy);
+          ctx.lineTo(nearPt.sx, nearPt.sy);
+          ctx.stroke();
+        }
+
+        // Draw octagonal vortex rings & sleek rectangular corridor frames
+        for (const r of rings) {
+          const depth = 1 - r.z / MAX_Z; // 0 far, 1 near
+          const alpha = Math.pow(depth, 1.35);
+          const scale = fov / r.z;
+
+          // Octagonal crystalline ring
+          const octRadius = baseRadius * 0.92;
+          const twist = r.spinOffset * pal.octTwist + elapsed * 0.22 * pal.octTwist;
+          ctx.beginPath();
+          for (let i = 0; i <= 8; i++) {
+            const ang = (i / 8) * Math.PI * 2 + twist;
+            const px = cx + Math.cos(ang) * octRadius * scale;
+            const py = cy + Math.sin(ang) * octRadius * scale;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = rgba(pal.primary, alpha * 0.55);
+          ctx.lineWidth = Math.max(0.6, depth * 2.2);
+          ctx.stroke();
+
+          // Rectangular metallic grid frame
+          const rectW = baseRadius * 1.18 * scale;
+          const rectH = baseRadius * 0.78 * scale;
+          ctx.strokeStyle = rgba(pal.secondary, alpha * 0.48 * pal.rectWeight);
+          ctx.lineWidth = Math.max(0.5, depth * 1.8);
+          ctx.strokeRect(cx - rectW, cy - rectH, rectW * 2, rectH * 2);
+
+          // Glowing light nodes flashing along corridor beams
+          if (r.hasNodes && depth > 0.12) {
+            const pulse = 0.55 + 0.45 * Math.sin(elapsed * 4.5 + r.z * 0.015);
+            const nodeAlpha = alpha * pulse * 0.9;
+            const corners = [
+              [cx - rectW, cy - rectH],
+              [cx + rectW, cy - rectH],
+              [cx + rectW, cy + rectH],
+              [cx - rectW, cy + rectH]
+            ];
+            for (const [nx, ny] of corners) {
+              const nr = Math.max(1.2, depth * 4.2);
+              ctx.fillStyle = rgba(pal.node, nodeAlpha);
+              ctx.beginPath();
+              ctx.arc(nx, ny, nr, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Soft node halo
+              ctx.fillStyle = rgba(pal.accent, nodeAlpha * 0.25);
+              ctx.beginPath();
+              ctx.arc(nx, ny, nr * 2.6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Drifting luminous particles rushing past the camera
+        for (const p of particles) {
+          p.z -= speed * p.speed * dt;
+          if (p.z <= 25) {
+            p.z = MAX_Z;
+            p.angle = Math.random() * Math.PI * 2;
+          }
+          const depth = 1 - p.z / MAX_Z;
+          const px = Math.cos(p.angle) * baseRadius * p.radius;
+          const py = Math.sin(p.angle) * baseRadius * p.radius;
+          const pt = projectPoint(px, py, p.z, cx, cy, fov);
+
+          if (pt.sx >= -20 && pt.sx <= width + 20 && pt.sy >= -20 && pt.sy <= height + 20) {
+            const pAlpha = Math.min(1, depth * 1.15) * 0.8;
+            ctx.fillStyle = rgba(pal.accent, pAlpha);
+            ctx.beginPath();
+            ctx.arc(pt.sx, pt.sy, Math.max(0.7, p.size * depth), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        requestAnimationFrame(animateTunnel);
+      }
+
+      requestAnimationFrame(animateTunnel);
+
+      // ============================================================
+      // 1. Infinite Typewriter + Backspace Animation
+      // ============================================================
+      const greenPart = "Merge messy ZIPs";
+      const whitePart = " into clean single files";
+      const fullHeadline = greenPart + whitePart;
+      const typeGreenEl = document.getElementById('typePartGreen');
+      const typeWhiteEl = document.getElementById('typePartWhite');
+
+      let charIndex = 0;
+      let isDeleting = false;
+
+      function runTypewriter() {
+        const currentText = fullHeadline.slice(0, charIndex);
+        if (currentText.length <= greenPart.length) {
+          typeGreenEl.textContent = currentText;
+          typeWhiteEl.textContent = '';
+        } else {
+          typeGreenEl.textContent = greenPart;
+          typeWhiteEl.textContent = currentText.slice(greenPart.length);
+        }
+
+        let delay = isDeleting ? 38 : 72;
+
+        if (!isDeleting && charIndex < fullHeadline.length) {
+          charIndex++;
+        } else if (!isDeleting && charIndex === fullHeadline.length) {
+          // Pause when fully typed
+          isDeleting = true;
+          delay = 1900;
+        } else if (isDeleting && charIndex > 0) {
+          charIndex--;
+        } else {
+          // Pause when fully deleted before typing again
+          isDeleting = false;
+          delay = 550;
+        }
+
+        setTimeout(runTypewriter, delay);
+      }
+
+      runTypewriter();
+
+      // ============================================================
+      // 2. Configuration & Extension Lists
+      // ============================================================
+      const TEXT_EXTENSIONS = new Set([
+        'txt', 'md', 'markdown', 'tex', 'latex', 'bib', 'rst', 'org',
+        'py', 'pyw', 'ipynb', 'cpp', 'cc', 'cxx', 'c', 'h', 'hpp', 'hh', 'hxx', 'cs',
+        'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'astro',
+        'html', 'htm', 'css', 'scss', 'sass', 'less',
+        'json', 'jsonc', 'xml', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'env',
+        'csv', 'tsv', 'sql', 'graphql', 'gql',
+        'sh', 'bash', 'zsh', 'fish', 'bat', 'cmd', 'ps1',
+        'java', 'kt', 'kts', 'scala', 'groovy', 'go', 'rs', 'rb', 'php', 'swift',
+        'r', 'm', 'mm', 'lua', 'pl', 'pm', 'dart', 'zig', 'nim', 'hs', 'ex', 'exs', 'erl',
+        'clj', 'cljs', 'lisp', 'asm', 's', 'log', 'gitignore', 'gitattributes', 'editorconfig',
+        'dockerfile', 'makefile', 'cmake', 'gradle', 'properties'
+      ]);
+
+      const TEXT_FILENAMES = new Set([
+        'makefile', 'dockerfile', 'jenkinsfile', 'procfile', 'readme', 'license', 'changelog',
+        'todo', 'authors', 'contributors', '.gitignore', '.gitattributes', '.env', '.editorconfig',
+        '.prettierrc', '.eslintrc', '.babelrc'
+      ]);
+
+      const IMAGE_EXTENSIONS = new Set([
+        'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg'
+      ]);
+
+      const PDF_EXTENSIONS = new Set(['pdf']);
+
+      const A4_WIDTH = 595.28;
+      const A4_HEIGHT = 841.89;
+      const A4_MARGIN = 24;
+
+      // App State
+      let imagePageMode = 'fit-image'; // 'fit-image' | 'fit-a4'
+      let currentOutputs = [];
+      let originalZipName = 'merged_output';
+
+      // DOM Elements
+      const sizeFitImageBtn = document.getElementById('sizeFitImage');
+      const sizeFitA4Btn = document.getElementById('sizeFitA4');
+      const combineVisualToggle = document.getElementById('combineVisualToggle');
+      const dropZone = document.getElementById('dropZone');
+      const chooseFileBtn = document.getElementById('chooseFileBtn');
+      const fileInput = document.getElementById('fileInput');
+      const errorBanner = document.getElementById('errorBanner');
+      const errorText = document.getElementById('errorText');
+      const statusRows = document.getElementById('statusRows');
+      const uploadedFileName = document.getElementById('uploadedFileName');
+      const cancelResetIconBtn = document.getElementById('cancelResetIconBtn');
+      const statusMessage = document.getElementById('statusMessage');
+      const statusDetail = document.getElementById('statusDetail');
+      const progressPercent = document.getElementById('progressPercent');
+      const progressBar = document.getElementById('progressBar');
+      const resultsSection = document.getElementById('resultsSection');
+      const summarySubtitle = document.getElementById('summarySubtitle');
+      const outputCardsGrid = document.getElementById('outputCardsGrid');
+      const downloadAllZipBtn = document.getElementById('downloadAllZipBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const logTableBody = document.getElementById('logTableBody');
+      const logCountBadge = document.getElementById('logCountBadge');
+      const warningCountBadge = document.getElementById('warningCountBadge');
+
+      // Modal Elements
+      const previewModal = document.getElementById('previewModal');
+      const previewMeta = document.getElementById('previewMeta');
+      const previewContent = document.getElementById('previewContent');
+      const copyTextBtn = document.getElementById('copyTextBtn');
+      const copyBtnLabel = document.getElementById('copyBtnLabel');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+
+      // ============================================================
+      // 3. UI Event Handlers
+      // ============================================================
+      function setImagePageMode(mode) {
+        imagePageMode = mode;
+        const activeClasses = ['bg-emerald-400/20', 'text-emerald-300'];
+        const inactiveClasses = ['text-slate-400', 'hover:text-white'];
+        if (mode === 'fit-image') {
+          sizeFitImageBtn.classList.add(...activeClasses);
+          sizeFitImageBtn.classList.remove(...inactiveClasses);
+          sizeFitA4Btn.classList.remove(...activeClasses);
+          sizeFitA4Btn.classList.add(...inactiveClasses);
+        } else {
+          sizeFitA4Btn.classList.add(...activeClasses);
+          sizeFitA4Btn.classList.remove(...inactiveClasses);
+          sizeFitImageBtn.classList.remove(...activeClasses);
+          sizeFitImageBtn.classList.add(...inactiveClasses);
+        }
+      }
+
+      sizeFitImageBtn.addEventListener('click', () => setImagePageMode('fit-image'));
+      sizeFitA4Btn.addEventListener('click', () => setImagePageMode('fit-a4'));
+
+      // Drag and drop + click handlers
+      dropZone.addEventListener('click', (e) => {
+        if (e.target !== chooseFileBtn && !chooseFileBtn.contains(e.target)) {
+          fileInput.click();
+        }
+      });
+      chooseFileBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+
+      ['dragenter', 'dragover'].forEach(evtName => {
+        dropZone.addEventListener(evtName, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.add('drop-active');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evtName => {
+        dropZone.addEventListener(evtName, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.remove('drop-active');
+        });
+      });
+      dropZone.addEventListener('drop', e => {
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) handleZipFile(files[0]);
+      });
+      fileInput.addEventListener('change', e => {
+        if (e.target.files && e.target.files.length > 0) handleZipFile(e.target.files[0]);
+      });
+
+      function resetAll() {
+        resultsSection.classList.add('hidden');
+        statusRows.classList.add('hidden');
+        errorBanner.classList.add('hidden');
+        fileInput.value = '';
+        currentOutputs = [];
+        outputCardsGrid.innerHTML = '';
+        logTableBody.innerHTML = '';
+      }
+
+      resetBtn.addEventListener('click', resetAll);
+      cancelResetIconBtn.addEventListener('click', resetAll);
+
+      downloadAllZipBtn.addEventListener('click', async () => {
+        if (currentOutputs.length === 0) return;
+        const zip = new JSZip();
+        currentOutputs.forEach(out => {
+          zip.file(out.name, out.blob);
+        });
+        const blob = await zip.generateAsync({ type: 'blob' });
+        triggerDownload(blob, `${originalZipName}_merged.zip`);
+      });
+
+      // Modal events
+      closeModalBtn.addEventListener('click', () => previewModal.classList.add('hidden'));
+      previewModal.addEventListener('click', e => {
+        if (e.target === previewModal) previewModal.classList.add('hidden');
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !previewModal.classList.contains('hidden')) {
+          previewModal.classList.add('hidden');
+        }
+      });
+      copyTextBtn.addEventListener('click', () => {
+        const text = previewContent.textContent || '';
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          copyBtnLabel.textContent = 'Copied!';
+          setTimeout(() => { copyBtnLabel.textContent = 'Copy All'; }, 1800);
+        } catch (err) {
+          copyBtnLabel.textContent = 'Failed';
+        }
+        document.body.removeChild(textarea);
+      });
+
+      // ============================================================
+      // 4. Helper Utilities
+      // ============================================================
+      function showError(msg) {
+        errorText.textContent = msg;
+        errorBanner.classList.remove('hidden');
+        statusRows.classList.add('hidden');
+      }
+
+      function updateProgress(percent, message, detail = '') {
+        const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+        progressBar.style.width = `${clamped}%`;
+        progressPercent.textContent = `${clamped}%`;
+        if (message) statusMessage.textContent = message;
+        if (detail !== undefined) statusDetail.textContent = detail;
+      }
+
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+      }
+
+      function getExtension(path) {
+        const fileName = path.split('/').pop().toLowerCase();
+        if (!fileName.includes('.')) return '';
+        return fileName.split('.').pop();
+      }
+
+      function isSystemJunk(path) {
+        const lower = path.toLowerCase();
+        const fileName = lower.split('/').pop();
+        return (
+          lower.includes('__macosx/') ||
+          fileName === '.ds_store' ||
+          fileName === 'thumbs.db' ||
+          fileName === 'desktop.ini'
+        );
+      }
+
+      function appearsToBeUtf8Text(uint8) {
+        const sampleLen = Math.min(uint8.length, 4096);
+        let suspicious = 0;
+        for (let i = 0; i < sampleLen; i++) {
+          const byte = uint8[i];
+          if (byte === 0) return false;
+          if (byte < 7 || (byte > 14 && byte < 32)) suspicious++;
+        }
+        return sampleLen === 0 || (suspicious / sampleLen) < 0.05;
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function convertImageBytesToPng(uint8, mimeType) {
+        return new Promise((resolve, reject) => {
+          const blob = new Blob([uint8], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = img.naturalWidth || img.width || 1200;
+              canvas.height = img.naturalHeight || img.height || 800;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob(pngBlob => {
+                URL.revokeObjectURL(url);
+                if (!pngBlob) {
+                  reject(new Error('Canvas PNG export failed'));
+                  return;
+                }
+                pngBlob.arrayBuffer().then(buf => resolve(new Uint8Array(buf))).catch(reject);
+              }, 'image/png');
+            } catch (e) {
+              URL.revokeObjectURL(url);
+              reject(e);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error(`Unable to decode image (${mimeType})`));
+          };
+          img.src = url;
+        });
+      }
+
+      function getMimeFromExt(ext) {
+        const map = {
+          png: 'image/png',
+          jpg: 'image/jpeg',
+          jpeg: 'image/jpeg',
+          webp: 'image/webp',
+          gif: 'image/gif',
+          bmp: 'image/bmp',
+          svg: 'image/svg+xml',
+          avif: 'image/avif'
+        };
+        return map[ext] || 'application/octet-stream';
+      }
+
+      function addImagePageToPdf(pdfDoc, embeddedImage) {
+        const imgWidth = embeddedImage.width;
+        const imgHeight = embeddedImage.height;
+
+        if (imagePageMode === 'fit-a4') {
+          const page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
+          const maxW = A4_WIDTH - A4_MARGIN * 2;
+          const maxH = A4_HEIGHT - A4_MARGIN * 2;
+          const scale = Math.min(maxW / imgWidth, maxH / imgHeight, 1);
+          const drawW = imgWidth * scale;
+          const drawH = imgHeight * scale;
+          page.drawImage(embeddedImage, {
+            x: (A4_WIDTH - drawW) / 2,
+            y: (A4_HEIGHT - drawH) / 2,
+            width: drawW,
+            height: drawH
+          });
+        } else {
+          const page = pdfDoc.addPage([imgWidth, imgHeight]);
+          page.drawImage(embeddedImage, {
+            x: 0,
+            y: 0,
+            width: imgWidth,
+            height: imgHeight
+          });
+        }
+      }
+
+      // ============================================================
+      // 5. Core Client-Side ZIP Processing Pipeline
+      // ============================================================
+      async function handleZipFile(file) {
+        errorBanner.classList.add('hidden');
+        if (!file.name.toLowerCase().endsWith('.zip')) {
+          showError('Please upload a valid .zip archive file.');
+          return;
+        }
+
+        originalZipName = file.name.replace(/\.zip$/i, '') || 'merged_output';
+        uploadedFileName.textContent = `${file.name} (${formatBytes(file.size)})`;
+        resultsSection.classList.add('hidden');
+        statusRows.classList.remove('hidden');
+        updateProgress(5, 'Reading ZIP archive...', file.name);
+
+        let zip;
+        try {
+          zip = await JSZip.loadAsync(file);
+        } catch (err) {
+          showError(`Failed to read ZIP file: ${err.message}`);
+          return;
+        }
+
+        const allPaths = Object.keys(zip.files)
+          .filter(p => !zip.files[p].dir)
+          .sort((a, b) => a.localeCompare(b));
+
+        if (allPaths.length === 0) {
+          showError('This ZIP file does not contain any files.');
+          return;
+        }
+
+        const textFiles = [];
+        const pdfFiles = [];
+        const imageFiles = [];
+        const logs = [];
+        let warningCount = 0;
+
+        updateProgress(12, 'Classifying files...', `Found ${allPaths.length} entries`);
+        for (const path of allPaths) {
+          if (isSystemJunk(path)) {
+            logs.push({ bucket: 'Ignored', path, note: 'System metadata file', warn: false });
+            continue;
+          }
+
+          const fileName = path.split('/').pop().toLowerCase();
+          const ext = getExtension(path);
+
+          if (PDF_EXTENSIONS.has(ext)) {
+            pdfFiles.push(path);
+          } else if (IMAGE_EXTENSIONS.has(ext)) {
+            imageFiles.push(path);
+          } else if (TEXT_EXTENSIONS.has(ext) || TEXT_FILENAMES.has(fileName)) {
+            textFiles.push(path);
+          } else {
+            try {
+              const uint8 = await zip.files[path].async('uint8array');
+              if (appearsToBeUtf8Text(uint8)) {
+                textFiles.push(path);
+              } else {
+                logs.push({ bucket: 'Ignored', path, note: 'Unsupported binary format', warn: true });
+                warningCount++;
+              }
+            } catch (e) {
+              logs.push({ bucket: 'Ignored', path, note: `Read error: ${e.message}`, warn: true });
+              warningCount++;
+            }
+          }
+        }
+
+        currentOutputs = [];
+        const totalWorkSteps = textFiles.length + pdfFiles.length + imageFiles.length || 1;
+        let completedSteps = 0;
+
+        const bumpProgress = (label, detail) => {
+          completedSteps++;
+          const pct = 15 + (completedSteps / totalWorkSteps) * 78;
+          updateProgress(pct, label, detail);
+        };
+
+        // 1. merged_text_and_code.txt
+        if (textFiles.length > 0) {
+          const chunks = [];
+          let includedTextCount = 0;
+          for (const path of textFiles) {
+            bumpProgress('Merging text & code files...', path);
+            try {
+              const content = await zip.files[path].async('string');
+              chunks.push(
+                `===== ${path} =====\n\n` +
+                content.replace(/\r\n/g, '\n') +
+                '\n\n\n'
+              );
+              includedTextCount++;
+              logs.push({ bucket: 'Text/Code', path, note: 'Added to .txt', warn: false });
+            } catch (e) {
+              warningCount++;
+              logs.push({ bucket: 'Text/Code', path, note: `Skipped (${e.message})`, warn: true });
+            }
+          }
+
+          if (includedTextCount > 0) {
+            const mergedText = chunks.join('').trimEnd() + '\n';
+            const blob = new Blob([mergedText], { type: 'text/plain;charset=utf-8' });
+            currentOutputs.push({
+              name: 'merged_text_and_code.txt',
+              blob,
+              size: blob.size,
+              meta: `${includedTextCount} file${includedTextCount === 1 ? '' : 's'} merged`,
+              bucket: 'text',
+              textContent: mergedText
+            });
+          }
+        }
+
+        const { PDFDocument } = PDFLib;
+        const combineVisual = combineVisualToggle.checked;
+        let combinedVisualPdf = combineVisual && (pdfFiles.length > 0 || imageFiles.length > 0)
+          ? await PDFDocument.create()
+          : null;
+        let combinedVisualPages = 0;
+
+        // 2. merged_documents.pdf
+        if (pdfFiles.length > 0) {
+          const mergedPdf = await PDFDocument.create();
+          let mergedPdfCount = 0;
+          let totalPages = 0;
+
+          for (const path of pdfFiles) {
+            bumpProgress('Merging PDF documents...', path);
+            try {
+              const bytes = await zip.files[path].async('uint8array');
+              const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: false });
+              const pageIndices = srcDoc.getPageIndices();
+              const copiedPages = await mergedPdf.copyPages(srcDoc, pageIndices);
+              copiedPages.forEach(p => mergedPdf.addPage(p));
+
+              if (combinedVisualPdf) {
+                const visualPages = await combinedVisualPdf.copyPages(srcDoc, pageIndices);
+                visualPages.forEach(p => combinedVisualPdf.addPage(p));
+                combinedVisualPages += visualPages.length;
+              }
+
+              mergedPdfCount++;
+              totalPages += pageIndices.length;
+              logs.push({ bucket: 'PDF', path, note: `${pageIndices.length} page${pageIndices.length === 1 ? '' : 's'} merged`, warn: false });
+            } catch (e) {
+              warningCount++;
+              logs.push({ bucket: 'PDF', path, note: 'Skipped (encrypted or corrupt PDF)', warn: true });
+            }
+          }
+
+          if (mergedPdfCount > 0) {
+            const pdfBytes = await mergedPdf.save();
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            currentOutputs.push({
+              name: 'merged_documents.pdf',
+              blob,
+              size: blob.size,
+              meta: `${mergedPdfCount} PDF${mergedPdfCount === 1 ? '' : 's'} • ${totalPages} page${totalPages === 1 ? '' : 's'}`,
+              bucket: 'pdf'
+            });
+          }
+        }
+
+        // 3. merged_images.pdf
+        if (imageFiles.length > 0) {
+          const imagesPdf = await PDFDocument.create();
+          let embeddedCount = 0;
+
+          for (const path of imageFiles) {
+            bumpProgress('Converting images to PDF...', path);
+            const ext = getExtension(path);
+            try {
+              const rawBytes = await zip.files[path].async('uint8array');
+              let embeddedImage;
+
+              if (ext === 'png') {
+                embeddedImage = await imagesPdf.embedPng(rawBytes);
+              } else if (ext === 'jpg' || ext === 'jpeg') {
+                embeddedImage = await imagesPdf.embedJpg(rawBytes);
+              } else {
+                const pngBytes = await convertImageBytesToPng(rawBytes, getMimeFromExt(ext));
+                embeddedImage = await imagesPdf.embedPng(pngBytes);
+              }
+
+              addImagePageToPdf(imagesPdf, embeddedImage);
+
+              if (combinedVisualPdf) {
+                let visualImg;
+                if (ext === 'png') {
+                  visualImg = await combinedVisualPdf.embedPng(rawBytes);
+                } else if (ext === 'jpg' || ext === 'jpeg') {
+                  visualImg = await combinedVisualPdf.embedJpg(rawBytes);
+                } else {
+                  const pngBytes = await convertImageBytesToPng(rawBytes, getMimeFromExt(ext));
+                  visualImg = await combinedVisualPdf.embedPng(pngBytes);
+                }
+                addImagePageToPdf(combinedVisualPdf, visualImg);
+                combinedVisualPages++;
+              }
+
+              embeddedCount++;
+              logs.push({ bucket: 'Image', path, note: `Added as PDF page (${ext.toUpperCase()})`, warn: false });
+            } catch (e) {
+              warningCount++;
+              logs.push({ bucket: 'Image', path, note: `Skipped (${e.message})`, warn: true });
+            }
+          }
+
+          if (embeddedCount > 0) {
+            const pdfBytes = await imagesPdf.save();
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            currentOutputs.push({
+              name: 'merged_images.pdf',
+              blob,
+              size: blob.size,
+              meta: `${embeddedCount} image${embeddedCount === 1 ? '' : 's'} • ${embeddedCount} page${embeddedCount === 1 ? '' : 's'}`,
+              bucket: 'image'
+            });
+          }
+        }
+
+        // 4. Optional all_visual_merged.pdf
+        if (combinedVisualPdf && combinedVisualPages > 0) {
+          updateProgress(96, 'Creating combined visual PDF...', 'all_visual_merged.pdf');
+          const visualBytes = await combinedVisualPdf.save();
+          const blob = new Blob([visualBytes], { type: 'application/pdf' });
+          currentOutputs.push({
+            name: 'all_visual_merged.pdf',
+            blob,
+            size: blob.size,
+            meta: `PDFs + Images • ${combinedVisualPages} page${combinedVisualPages === 1 ? '' : 's'}`,
+            bucket: 'combined'
+          });
+        }
+
+        updateProgress(100, 'Complete!', `Generated ${currentOutputs.length} merged file${currentOutputs.length === 1 ? '' : 's'}`);
+        setTimeout(() => {
+          if (currentOutputs.length === 0) {
+            showError('No supported text, PDF, or image files could be processed from this ZIP archive.');
+            return;
+          }
+          renderResults(logs, warningCount);
+        }, 250);
+      }
+
+      // ============================================================
+      // 6. Render Output Rows & Log Table
+      // ============================================================
+      function renderResults(logs, warningCount) {
+        resultsSection.classList.remove('hidden');
+        summarySubtitle.textContent = `Generated ${currentOutputs.length} consolidated file${currentOutputs.length === 1 ? '' : 's'} from "${originalZipName}.zip"`;
+
+        outputCardsGrid.innerHTML = '';
+        const bucketStyles = {
+          text: { badge: 'bg-sky-500/15 text-sky-300 border-sky-400/25', label: 'TXT' },
+          pdf: { badge: 'bg-rose-500/15 text-rose-300 border-rose-400/25', label: 'PDF' },
+          image: { badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25', label: 'IMG PDF' },
+          combined: { badge: 'bg-violet-500/15 text-violet-300 border-violet-400/25', label: 'COMBINED' }
+        };
+
+        currentOutputs.forEach(out => {
+          const style = bucketStyles[out.bucket] || bucketStyles.text;
+          const row = document.createElement('div');
+          row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900/60 border border-slate-700/50 hover:border-emerald-400/40 transition-colors';
+
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider border shrink-0 ${style.badge}">${style.label}</span>
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-mono font-semibold text-white truncate">${out.name}</p>
+                <p class="text-[11px] text-slate-400">${out.meta} • ${formatBytes(out.size)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${out.bucket === 'text' ? `
+              <button type="button" data-action="preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/40 text-slate-200 text-xs font-medium transition-colors">
+                Preview
+              </button>` : ''}
+              <button type="button" data-action="download" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download
+              </button>
+            </div>
+          `;
+
+          row.querySelector('[data-action="download"]').addEventListener('click', () => {
+            triggerDownload(out.blob, out.name);
+          });
+
+          const previewBtn = row.querySelector('[data-action="preview"]');
+          if (previewBtn) {
+            previewBtn.addEventListener('click', () => {
+              previewMeta.textContent = `${out.meta} • ${formatBytes(out.size)}`;
+              previewContent.textContent = out.textContent || '';
+              copyBtnLabel.textContent = 'Copy All';
+              previewModal.classList.remove('hidden');
+            });
+          }
+
+          outputCardsGrid.appendChild(row);
+        });
+
+        logCountBadge.textContent = `${logs.length} file${logs.length === 1 ? '' : 's'}`;
+        if (warningCount > 0) {
+          warningCountBadge.textContent = `${warningCount} warning${warningCount === 1 ? '' : 's'}`;
+          warningCountBadge.classList.remove('hidden');
+        } else {
+          warningCountBadge.classList.add('hidden');
+        }
+
+        const badgeColor = bucket => {
+          if (bucket === 'Text/Code') return 'text-sky-400';
+          if (bucket === 'PDF') return 'text-rose-400';
+          if (bucket === 'Image') return 'text-emerald-400';
+          return 'text-slate-400';
+        };
+
+        logTableBody.innerHTML = logs.map(l => `
+          <tr>
+            <td class="py-1.5 pr-3 font-semibold whitespace-nowrap ${badgeColor(l.bucket)}">${l.bucket}</td>
+            <td class="py-1.5 pr-3 text-slate-300 break-all">${l.path}</td>
+            <td class="py-1.5 text-right whitespace-nowrap ${l.warn ? 'text-amber-300 font-semibold' : 'text-slate-400'}">${l.note}</td>
+          </tr>
+        `).join('');
+      }
+    })();
+  </script>
+</body>
+</html>
