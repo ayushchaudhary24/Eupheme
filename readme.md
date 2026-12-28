@@ -2,7 +2,8 @@
 
 **Merge messy ZIPs into clean single files.**
 
-![Eupheme Screenshot](image_ff99de.jpg)
+<img width="1824" height="852" alt="image" src="https://github.com/user-attachments/assets/85e5c93e-8b85-418d-be11-2cd3dbdb0ab8" />
+
 
 ## Why Eupheme?
 
