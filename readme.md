@@ -30,7 +30,7 @@ When working with **Gemini** (and other AI assistants), you often run into two f
 
 ## Usage
 
-1. Open `zipmerge_studio.html` in any modern web browser.
+1. Open `eupheme.html` in any modern web browser.
 2. *(Optional)* Choose your **Image Page Mode** (*Fit to Image* or *A4 Pages*) and whether to generate a combined PDF of PDFs + Images.
 3. Drag & drop your `.zip` file (or click **Choose file**).
 4. Download the 2–3 merged files and upload them straight to Gemini.
